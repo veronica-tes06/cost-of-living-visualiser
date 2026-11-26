@@ -21,3 +21,6 @@ venv/
 # Jupyter
 notebooks/iframe_figures/
 notebooks/outputs/
+
+# Generated figures
+graphics/
