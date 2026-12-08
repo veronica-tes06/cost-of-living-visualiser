@@ -1,7 +1,3 @@
-"""Data — CSV loading, session state with a shareable URL, the scenario
-sidebar and cost-of-living calculations by country.
-
-"""
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlencode
@@ -32,13 +28,11 @@ PRICES = Path(__file__).parent / "data" / "europe_allyouneed.csv"
 DEFAULTS = {"income": INCOMES[0], "salary": 2000, "rent": RENTS[0], "sharers": 1,
             "lifestyle": "Standard", "regions": list(REGIONS), "highlight": ["Ireland", "Spain"],
             "focus": True}
-# Streamlit clears widget state when switching pages, so keep a separate copy.
 KEEP = [*DEFAULTS, "country", "ca", "cb"]
 
 
 @st.cache_data
 def get_prices():
-    """Load prices in long and wide country-by-item formats once."""
     return load_prices(PRICES)
 
 
@@ -46,11 +40,10 @@ def all_countries():
     return sorted(get_prices()[1].index)
 
 
-# ================================================================== State and URL
 def init_state():
     ss = st.session_state
     ALL = all_countries()
-    if "init" not in ss:  # On first load, URL parameters override the defaults.
+    if "init" not in ss:
         qp = st.query_params
         for k, v in DEFAULTS.items():
             ss[k] = list(v) if isinstance(v, list) else v
@@ -95,7 +88,6 @@ def toggle_highlight(name):
 
 
 def point_country(p):
-    """Get the country name from a selected Plotly point."""
     ALL = all_countries()
     for cand in (p.get("location"), p.get("customdata"), p.get("y"), p.get("x")):
         if isinstance(cand, (list, tuple)) and cand:
@@ -106,7 +98,6 @@ def point_country(p):
 
 
 def on_pick(key, mode="toggle"):
-    """Toggle a country's highlight or open its profile from the map."""
     ss = st.session_state
     ev = ss.get(key)
     pts = (ev or {}).get("selection", {}).get("points", [])
@@ -116,10 +107,9 @@ def on_pick(key, mode="toggle"):
             ss.country, ss.goto = name, True
         else:
             toggle_highlight(name)
-    ss.selv += 1  # A new key redraws the chart and clears the selection.
+    ss.selv += 1
 
 
-# ================================================================== Sidebar
 def sidebar():
     ss = st.session_state
     with st.sidebar:
@@ -149,9 +139,7 @@ def sidebar():
                        help="Opens this exact scenario as a link you can copy and send.")
 
 
-# ================================================================== Calculations
 def compute(rent_item, sharers, lifestyle, income_mode, custom_income):
-    """Return one row per country with monthly costs by category, total cost, income and metrics."""
     wide = get_prices()[1]
     basket = pd.DataFrame(DEFAULT_BASKET, columns=BASKET_COLUMNS)
     basket["category"] = basket[BASKET_GROUP].map(BASKET_CATEGORIES)
@@ -175,7 +163,6 @@ def compute(rent_item, sharers, lifestyle, income_mode, custom_income):
 
 
 def scenario_chips(n_countries):
-    """Return labels that summarise the scenario in the header."""
     ss = st.session_state
     rent = ss.rent or RENTS[0]
     chips = [ss.income, f"Rent: {rent.lower()}",
@@ -187,12 +174,11 @@ def scenario_chips(n_countries):
 
 
 def load_scenario():
-    """Set up state and the sidebar, then calculate costs. Called by mini_app.py on each run."""
     init_state()
     sidebar()
     ss = st.session_state
     long_prices, wide = get_prices()
-    rent_choice = ss.rent or RENTS[0]       # The segmented control can have no selection.
+    rent_choice = ss.rent or RENTS[0]
     st.query_params.update(scenario_params())
     full = compute(RENT_OUT if rent_choice == RENTS[0] else RENT_IN, ss.sharers, ss.lifestyle,
                    ss.income, ss.salary)

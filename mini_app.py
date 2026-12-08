@@ -1,16 +1,3 @@
-"""Cost of Living Visualizer — interactive app entry point.
-
-Run from any folder:
-    python mini_app.py            (from the repository folder)
-
-The app is split into three modules, one per commit:
-  1. app_base.py — theme, responsive CSS, Plotly template and interface helpers
-  2. app_data.py — CSV loading, session state and URL, sidebar and scenario calculations
-  3. mini_app.py — Plotly Express charts, pages and navigation
-
-Click a country on the map to open its profile. Click a bar or point to highlight the
-country across all charts. The app saves the scenario in a shareable URL.
-"""
 import subprocess
 import sys
 from functools import partial
@@ -18,8 +5,6 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 
-# Running this file directly launches Streamlit from this folder so it reads .streamlit/config.toml.
-# Extra arguments such as --server.port 8502 are passed to Streamlit.
 if __name__ == "__main__":
     from streamlit import runtime
     if not runtime.exists():
@@ -27,7 +12,7 @@ if __name__ == "__main__":
             [sys.executable, "-m", "streamlit", "run", *sys.argv[1:], str(Path(__file__).resolve())],
             cwd=HERE))
 
-sys.path.insert(0, str(HERE))   # Make app_base, app_data and costs importable from any folder.
+sys.path.insert(0, str(HERE))
 
 import numpy as np
 import pandas as pd
@@ -37,7 +22,7 @@ import streamlit as st
 
 import app_base
 import app_data
-from app_base import *          # noqa: F401,F403  Design constants and interface helpers
+from app_base import *
 from app_data import on_pick, toggle_highlight
 from costs import (
     BASKET_CATEGORIES,
@@ -50,7 +35,6 @@ from costs import (
     RENT_OUT,
 )
 
-# ================================================================== Commits 1 and 2: page setup and data
 app_base.setup_page()
 MOBILE, TABLET = app_base.is_mobile(), app_base.is_tablet()
 _S = app_data.load_scenario()
@@ -59,17 +43,14 @@ full, t, ti, HL, rent_choice = _S.full, _S.t, _S.ti, _S.HL, _S.rent_choice
 ss = st.session_state
 
 
-# ================================================================== Chart helpers
 def hero(title, subtitle, eyebrow="Cost of Living Visualizer · Europe"):
     hero_block(title, subtitle, app_data.scenario_chips(len(t)), eyebrow)
 
 
 def chart(fig, key=None, pick=None, config=None):
-    """Show a chart. Set pick to 'toggle' or 'profile' to make countries clickable."""
-    # Use a white background to match the card. A transparent chart picks up Streamlit's grey theme.
     fig.update_layout(font_family="Inter, Source Sans Pro, Segoe UI, sans-serif",
                       paper_bgcolor="#ffffff", plot_bgcolor="#ffffff")
-    if MOBILE:   # Use smaller text and shorter fixed-height charts on mobile.
+    if MOBILE:
         fig.update_layout(font_size=11, legend_font_size=11, hoverlabel_font_size=12)
         h = fig.layout.height
         if h and h <= 460:
@@ -85,7 +66,6 @@ def chart(fig, key=None, pick=None, config=None):
 
 
 def label(c):
-    """Abbreviate country labels on mobile and bold highlighted countries."""
     name = SHORT_NAMES.get(c, c) if MOBILE else c
     return f"<b>{name}</b>" if c in HL else name
 
@@ -95,12 +75,10 @@ def ticks(fig, index):
 
 
 def outline(index):
-    """Add a dark outline to bars for highlighted countries."""
     return dict(width=[2 if c in HL else 0 for c in index], color=INK)
 
 
 def fade(index, low=0.35):
-    """Dim marks for other countries in focus mode."""
     index = list(index)
     if not ss.get("focus", True) or not (HL & set(index)):
         return 1
@@ -108,7 +86,6 @@ def fade(index, low=0.35):
 
 
 def px_hbar(d, x, colors, text=None, hover=None, custom=()):
-    """Draw horizontal bars with per-country colour, outline and opacity using px.bar."""
     df = d.reset_index()
     df = df.rename(columns={df.columns[0]: "_key"})
     fig = px.bar(df, x=x, y="_key", orientation="h", text=text, custom_data=["_key", *custom])
@@ -120,7 +97,6 @@ def px_hbar(d, x, colors, text=None, hover=None, custom=()):
     return fig
 
 
-# ================================================================== Pages
 def page_overview():
     hero("How far does a salary go in Europe?",
          "Can a salary cover the essentials across Europe? Pick your scenario "
@@ -139,7 +115,7 @@ def page_overview():
         "bad" if ti.at[worst, "Remaining"] < 0 else "")
     st.write("")
 
-    left, right = grid([3, 2])   # Show the map and rankings side by side on wide screens.
+    left, right = grid([3, 2])
     with card(left):
         st.markdown("#### Affordability map")
         m1, m2 = st.columns([3, 2])
@@ -170,7 +146,6 @@ def page_overview():
         fig = px.choropleth(d, locations="country", locationmode="country names", color=col,
                             range_color=rng, color_continuous_scale=scale,
                             custom_data=["country", "value", "rank", "Total cost", "Income", "Remaining"])
-        # Use thin white borders and emphasise highlighted countries with thicker, dark borders.
         fig.update_traces(
             marker_line_color=[INK if c in HL else "white" for c in d["country"]],
             marker_line_width=[2.2 if c in HL else 0.7 for c in d["country"]],
@@ -179,7 +154,6 @@ def page_overview():
                           "<br>Monthly cost €%{customdata[3]:,.0f} · income €%{customdata[4]:,.0f}"
                           "<br><i>Click to open the country profile</i><extra></extra>")
 
-        # Use px.scatter_geo in text mode to label country centroids with their values.
         lab = {"All": d, "Highlighted": d[d["country"].isin(HL)], "None": d.iloc[0:0]}[labels_mode]
         if len(lab):
             txt = px.scatter_geo(lab, locations="country", locationmode="country names", text="value",
@@ -189,8 +163,6 @@ def page_overview():
                               hovertemplate=fig.data[0].hovertemplate)
             fig.add_traces(txt.data)
 
-        # Use a conformal conic projection and fixed bounds for Europe.
-        # Automatic bounds would show the whole globe because Russia crosses the 180° meridian.
         fig.update_geos(projection_type="conic conformal", projection_parallels=[43, 62],
                         projection_rotation=dict(lon=15), lataxis_range=[34, 71.5],
                         lonaxis_range=[-25, 45], visible=False,
@@ -219,7 +191,7 @@ def page_overview():
                               ("⚠️ Least money left", ti.nsmallest(5, "Remaining"), False)):
         with card(right):
             st.markdown(f"#### {title}")
-            dd = data.iloc[::-1]  # Put the first result at the top.
+            dd = data.iloc[::-1]
             fig = px_hbar(dd, "Remaining", colors=[POS if v >= 0 else NEG for v in dd["Remaining"]],
                           text=[eur(v, True) for v in dd["Remaining"]],
                           hover="%{y}: %{x:,.0f} € left<extra></extra>")
@@ -250,7 +222,6 @@ def page_affordability():
         long = (d.reset_index()
                 .melt(id_vars="country", value_vars=["Total cost", "Income"], var_name="Series", value_name="€")
                 .replace({"Series": {"Total cost": "Monthly cost"}}))
-        # Grouped bars: income next to monthly cost for each country.
         fig = px.bar(long, x="€", y="country", color="Series", orientation="h", barmode="group",
                      color_discrete_map={"Monthly cost": S2, "Income": S1}, custom_data=["country"],
                      category_orders={"Series": ["Monthly cost", "Income"]})
@@ -292,17 +263,15 @@ def page_salary():
 
         def title(sal):
             n = int((sal - d["Total cost"] >= 0).sum())
-            if MOBILE:   # Shorten labels on narrow screens.
+            if MOBILE:
                 return f"€{sal:,} → covers {n} of {len(d)}"
             return f"Net salary €{sal:,} → covers costs in {n} of {len(d)} countries"
 
-        # Use px.bar with animation_frame to show one frame per salary.
         long = pd.DataFrame([{"country": c, "Salary": sal, "Left": sal - v}
                              for sal in steps for c, v in d["Total cost"].items()])
         lim = max(abs(lo), abs(hi))
         fig = px.bar(long, x="Left", y="country", orientation="h", animation_frame="Salary",
                      color="Left", range_color=(-lim, lim), range_x=[lo * 1.05, hi * 1.05],
-                     # Use red below zero and blue at zero or above in every frame.
                      color_continuous_scale=[(0, NEG), (0.4999, NEG), (0.5, POS), (1, POS)],
                      custom_data=["country"])
         hover = "%{y}: %{x:,.0f} € left<extra></extra>"
@@ -312,9 +281,8 @@ def page_salary():
         for fr, sal in zip(fig.frames, steps):
             fr.data[0].hovertemplate = hover
             fr.layout.title = dict(text=title(sal), x=0.01)
-        fig.data[0].x = fig.frames[idx].data[0].x               # Start the animation at about €1,400.
+        fig.data[0].x = fig.frames[idx].data[0].x
         fig.data[0].marker.color = fig.frames[idx].data[0].marker.color
-        # Place the controls above the chart, with Play and Pause to the left of the salary slider.
         anim = {"frame": {"duration": 600, "redraw": True}, "mode": "immediate", "fromcurrent": True,
                 "transition": {"duration": 300, "easing": "cubic-in-out"}}
         stop = {"frame": {"duration": 0, "redraw": True}, "mode": "immediate", "transition": {"duration": 0}}
@@ -339,7 +307,6 @@ def page_salary():
                        pad=dict(t=6), font=dict(size=15)),
             coloraxis_showscale=False, height=bar_h(len(d)) + 150,
             margin=dict(t=150 if MOBILE else 110, b=10),
-            # Keep square corners to avoid oversized arcs during Plotly frame transitions.
             barcornerradius=0)
         fig.update_xaxes(tickprefix="€", title="Money left per month")
         fig.update_yaxes(title=None)
@@ -370,7 +337,7 @@ def page_salary():
         fig = px.scatter(d, x=xcol, y=ycol, color="Region", text="label", custom_data=["country"],
                          color_discrete_map=REGION_COLORS,
                          category_orders={"Region": [r for r in REGIONS if r in set(d["Region"])]})
-        for tr in fig.data:                       # Set marker size and opacity by country for highlighting and focus mode.
+        for tr in fig.data:
             names = [cd[0] for cd in tr.customdata]
             tr.marker.size = [16 if c in HL else 11 for c in names]
             tr.marker.opacity = fade(names)
@@ -475,7 +442,6 @@ def page_costs():
         premium = (r["Centre"] / r["Outside"] - 1) * 100
         insight(f"Living in the city centre costs a median <b>{premium.median():.0f}%</b> more, "
                 f"from {premium.min():.0f}% to {premium.max():.0f}% ({premium.idxmax()}).")
-        # Dumbbell chart: one line per country joining outside-centre and city-centre rent.
         lx, ly = [], []
         for c in r.index:
             lx += [r.at[c, "Outside"], r.at[c, "Centre"], None]
@@ -530,7 +496,6 @@ def page_distribution():
         fig = px.histogram(d.reset_index(), x=col, nbins=bins, color_discrete_sequence=[S1])
         fig.update_traces(marker_line=dict(color="white", width=1),
                           hovertemplate=f"{pre}%{{x}}{suf}: %{{y}} countries<extra></extra>")
-        # Stagger the label heights to avoid overlaps.
         fig.add_vline(x=med, line_dash="dash", line_color=INK2)
         fig.add_annotation(x=med, y=1.0, yref="paper", yanchor="bottom", showarrow=False,
                            text=f"median {fmt(med)}", font=dict(color=INK2, size=11))
@@ -545,7 +510,6 @@ def page_distribution():
         chart(fig, "hist")
     with card(c2):
         st.markdown("#### By region (box plot)")
-        # Show every country as a point on the box plot.
         common = dict(x="Region", y=col, color="Region", color_discrete_map=REGION_COLORS,
                       custom_data=["country"],
                       category_orders={"Region": [r for r in REGIONS if r in set(d["Region"])]})
@@ -587,7 +551,6 @@ def page_profile():
     c1, c2 = grid([2, 3])
     with card(c1):
         st.markdown("#### Where the money goes")
-        # Donut chart: the five parts add up to the monthly cost.
         fig = px.pie(names=CATS, values=row[CATS].values, color=CATS, hole=.62,
                      color_discrete_map=CAT_COLORS)
         fig.update_traces(sort=False, direction="clockwise", textinfo="percent",
@@ -671,7 +634,6 @@ def page_compare():
         cols = CATS + ["Total cost"]
         long = pd.DataFrame({"Category": cols * 2, "Country": [ca] * len(cols) + [cb] * len(cols),
                              "€": list(A[cols]) + list(B[cols])})
-        # Grouped bars: one pair of bars per category.
         fig = px.bar(long, x="Category", y="€", color="Country", barmode="group",
                      color_discrete_map={ca: S1, cb: S2})
         fig.update_traces(hovertemplate="%{fullData.name} · %{x}: €%{y:,.0f}<extra></extra>")
@@ -780,7 +742,6 @@ def page_data():
     footer()
 
 
-# ================================================================== Navigation
 PAGES = {
     "overview": st.Page(page_overview, title="Overview", icon=":material/public:", default=True),
     "afford": st.Page(page_affordability, title="Affordability", icon=":material/account_balance_wallet:",
@@ -795,7 +756,7 @@ PAGES = {
     "data": st.Page(page_data, title="Data & method", icon=":material/table_chart:", url_path="data"),
 }
 nav = st.navigation(list(PAGES.values()), position="top")
-if ss.pop("goto", False):          # A map click opens the country profile.
+if ss.pop("goto", False):
     st.switch_page(PAGES["profile"])
 if not ss.regions:
     st.warning("Select at least one region in the sidebar.", icon="🗺️")

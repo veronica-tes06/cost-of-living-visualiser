@@ -1,8 +1,3 @@
-"""Load and clean europe_allyouneed.csv and calculate a monthly spending basket.
-
-The CSV has one row per item and country, with prices stored as text ('€1,574.71').
-The wide table has one row per country and one column per item.
-"""
 from pathlib import Path
 
 import pandas as pd
@@ -23,8 +18,6 @@ BASKET_GROUP = "group"
 BASKET_QUANTITY = "quantity"
 BASKET_COLUMNS = [BASKET_ITEM, BASKET_GROUP, BASKET_QUANTITY]
 
-# Default monthly basket for one person living alone, editable in the dashboard.
-# (item, basket group, monthly quantity)
 DEFAULT_BASKET = [
     ("Basic Utilities for 85 m2 Apartment (Electricity, Heating, Cooling, Water, Garbage)", HOUSEHOLD_BILLS, 1),
     ("Broadband Internet (Unlimited Data, 60 Mbps or Higher)", HOUSEHOLD_BILLS, 1),
@@ -52,7 +45,6 @@ DEFAULT_BASKET = [
 ]
 GROUPS = [RENT, HOUSEHOLD_BILLS, TRANSPORT, GROCERIES, EATING_OUT, LEISURE]
 
-# Shared report and dashboard categories for basket groups.
 BASKET_CATEGORIES = {
     HOUSEHOLD_BILLS: HOUSEHOLD_BILLS,
     TRANSPORT: TRANSPORT,
@@ -63,11 +55,9 @@ BASKET_CATEGORIES = {
 
 
 def load_prices(path: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Return cleaned prices in long format and as a wide country-by-item table."""
     df = pd.read_csv(path, encoding="utf-8-sig")
     df["price_eur"] = pd.to_numeric(
         df["price"].astype(str).str.replace(r"[€,]", "", regex=True), errors="coerce")
-    # "Imported Beer (0.33 Liter Bottle)" appears in both 'eat out' and 'groceries', so add the category to distinguish them.
     dup = df.duplicated(["item", "country"], keep=False)
     df.loc[dup, "item"] = df.loc[dup, "item"] + " [" + df.loc[dup, "category"] + "]"
     wide = df.pivot(index="country", columns="item", values="price_eur")
@@ -75,7 +65,6 @@ def load_prices(path: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def basket_cost(wide: pd.DataFrame, basket: pd.DataFrame, rent_item: str) -> pd.DataFrame:
-    """Calculate monthly costs by country and group from the basket columns."""
     parts = {RENT: wide[rent_item]}
     for group, g in basket.groupby(BASKET_GROUP):
         parts[group] = (wide[g[BASKET_ITEM]] * g[BASKET_QUANTITY].values).sum(axis=1)
