@@ -1,15 +1,3 @@
-"""Static charts (PNG and SVG) for the Cost of Living Visualizer reports.
-
-Minimum wage is the main income measure, with the average net salary (chart 8) shown alongside it,
-because the average salary mixes all jobs and does not represent students or low earners.
-Chart 9 compares city-centre and outside rent, which answers the group's question of how to
-represent rent when it depends on location.
-
-The following function remains available but is skipped by the command below:
- 13  Coverage by salary (the data is a single snapshot)
-
-Run python graphics.py to save PNGs and the HTML map in ./graphics/ and SVGs in ./graphics/svg/.
-"""
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -42,7 +30,6 @@ OUT = HERE / "graphics"
 SVG = OUT / "svg"
 PRICES = HERE / "data" / "europe_allyouneed.csv"
 
-# The five categories in the project plan, in the report's display order.
 CATS = [RENT, "Food", TRANSPORT, HOUSEHOLD_BILLS, LEISURE]
 REGIONS = {
     "Western": ["Austria", "Belgium", "France", "Germany", "Ireland", "Netherlands",
@@ -57,15 +44,13 @@ REGIONS = {
 }
 REGION_OF = {c: r for r, cs in REGIONS.items() for c in cs}
 
-# Categorical palette validated by validate_palette.js in this fixed five-colour order.
 CAT_COLORS = dict(zip(CATS, ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]))
 WAGE_C, COST_C = "#2a78d6", "#eb6834"
-POS_C, NEG_C = "#2a78d6", "#e34948"          # Blue and red diverging pair.
+POS_C, NEG_C = "#2a78d6", "#e34948"
 SURFACE, INK, INK2, MUTED, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#898781", "#e1e0d9"
 BLUES = LinearSegmentedColormap.from_list("blues", ["#f0efec", "#cde2fb", "#6da7ec", "#2a78d6", "#104281"])
 SOURCE = "Source: Numbeo prices (europe_allyouneed.csv). Rent = 1-bed apartment outside city centre."
 
-# Shared chart styles for every figure.
 plt.rcParams.update({
     "figure.dpi": 110, "figure.facecolor": SURFACE, "axes.facecolor": SURFACE,
     "savefig.facecolor": SURFACE, "font.family": "DejaVu Sans", "font.size": 10, "text.color": INK,
@@ -82,9 +67,7 @@ def money(v, sign=False):
     return f"{'−' if v < 0 else ('+' if sign else '')}€{abs(v):,.0f}"
 
 
-# ------------------------------------------------------------------ Data
 def build_table() -> pd.DataFrame:
-    """Return monthly costs by category, total cost, wages and metrics for each country."""
     _, wide = load_prices(PRICES)
     basket = pd.DataFrame(DEFAULT_BASKET, columns=BASKET_COLUMNS)
     basket["category"] = basket[BASKET_GROUP].map(BASKET_CATEGORIES)
@@ -106,7 +89,6 @@ def build_table() -> pd.DataFrame:
 
 
 def finish(fig, ax, name, subtitle, note=SOURCE):
-    """Add the subtitle and source, then save a 180 dpi PNG and a tightly cropped SVG."""
     if subtitle:
         ax.text(0, 1.02, subtitle, transform=ax.transAxes, color=INK2, fontsize=10, va="bottom")
     fig.text(0.01, 0.005, note, color=MUTED, fontsize=8, va="bottom")
@@ -118,15 +100,13 @@ def finish(fig, ax, name, subtitle, note=SOURCE):
 
 
 def style_bars(ax, axis="x"):
-    """Draw a light grid behind the bars."""
     ax.grid(axis=axis, alpha=0.6)
     ax.set_axisbelow(True)
 
 
-# ------------------------------------------------------------------ 1-9
 def g1_wage_vs_cost(t):
     d = t.dropna(subset=["Minimum wage"]).sort_values("Minimum wage")
-    y = np.arange(len(d))          # Place the two bars for each country at ± h/2.
+    y = np.arange(len(d))
     h = 0.38
     fig, ax = plt.subplots(figsize=(10, 9))
     ax.barh(y + h / 2, d["Minimum wage"], height=h, color=WAGE_C, label="Monthly minimum wage")
@@ -148,7 +128,7 @@ def g1_wage_vs_cost(t):
 def g2_breakdown(t):
     fig, ax = plt.subplots(figsize=(10, 11))
     left = np.zeros(len(t))
-    for cat in CATS:                     # Stack bars using left=.
+    for cat in CATS:
         bars = ax.barh(t.index, t[cat], left=left, color=CAT_COLORS[cat], label=cat,
                        height=0.72, edgecolor=SURFACE, linewidth=1.5)
         left += t[cat].values
@@ -183,16 +163,14 @@ def g3_remaining(t):
 
 
 def g4_scatter(t):
-    """Answer the planning question about whether countries with higher minimum wages cost more to live in."""
     t = t.dropna(subset=["Minimum wage"])
     fig, ax = plt.subplots(figsize=(10, 7))
-    # Colour shows a third variable (rent share), explained by the colour bar.
     points = ax.scatter(t["Total cost"], t["Minimum wage"], c=t["Rent share %"], cmap=BLUES,
                         s=70, alpha=0.95, edgecolors=INK2, linewidths=0.4, zorder=3)
     fig.colorbar(points, ax=ax, label="Rent as % of the monthly cost", format=PercentFormatter(decimals=0))
     top = max(t["Total cost"].max(), t["Minimum wage"].max()) * 1.05
     ax.plot([0, top], [0, top], color=MUTED, linestyle="--", linewidth=1)
-    xt = t["Total cost"].max() * 0.98          # Keep the label visible beside the line.
+    xt = t["Total cost"].max() * 0.98
     ax.text(xt, xt * 0.93, "wage = cost", color=MUTED, fontsize=8, ha="right", va="top")
     label = {"Ireland": (8, 0), "Germany": (-8, 8), "Netherlands": (8, 0), "Belgium": (-8, 6),
              "France": (8, -4), "Spain": (8, 4), "Malta": (8, -4), "Portugal": (8, -10),
@@ -216,7 +194,7 @@ def g4_scatter(t):
 def g5_heatmap(t):
     share = t[CATS].div(t["Total cost"], axis=0).sort_values("Rent", ascending=False) * 100
     fig, ax = plt.subplots(figsize=(8, 11))
-    im = ax.imshow(share.values, cmap=BLUES, aspect="auto", vmin=0)     # Darker = larger share.
+    im = ax.imshow(share.values, cmap=BLUES, aspect="auto", vmin=0)
     ax.set_xticks(range(len(CATS)), labels=CATS)
     ax.set_yticks(range(len(share)), labels=share.index)
     ax.xaxis.tick_top(); ax.tick_params(length=0)
@@ -262,7 +240,6 @@ def g6_rent_burden(t):
 
 
 def g7b_map_html(t):
-    """Build an interactive map of the affordability ratio and save it as an HTML file."""
     import plotly.express as px
     d = t.reset_index().rename(columns={"index": "country"})
     fig = px.choropleth(d, locations="country", locationmode="country names",
@@ -325,9 +302,7 @@ def g9_rent_centre(t):
            "Source: Numbeo prices (europe_allyouneed.csv).")
 
 
-# ------------------------------------------------------------------ 10-14 (other chart types)
 def g10_pie(t, country="Ireland"):
-    """Pie charts work here because the five categories add up to the whole budget."""
     median_basket = t[CATS].median()
     fig, axes = plt.subplots(1, 2, figsize=(11, 5.4))
     for ax, values, title in ((axes[0], t.loc[country, CATS], f"{country} · {money(t.at[country, 'Total cost'])}/month"),
@@ -349,7 +324,6 @@ def g10_pie(t, country="Ireland"):
 
 
 def g11_histogram(t):
-    """Show the same data with fewer and more bins and mark the median, since bin width changes the shape."""
     med = t["Total cost"].median()
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), sharey=False)
     for ax, bins, title in ((axes[0], 5, "Few bins: coarse summary"), (axes[1], 15, "More bins: more detail")):
@@ -372,7 +346,6 @@ def g11_histogram(t):
 
 
 def g12_boxplot(t):
-    """Compare the spread of monthly cost between regions."""
     order = list(REGIONS)
     data_by_region = [t.loc[t["Region"] == r, "Total cost"] for r in order]
     fig, ax = plt.subplots(figsize=(10, 5.5))
@@ -382,7 +355,7 @@ def g12_boxplot(t):
                whiskerprops={"color": INK2}, capprops={"color": INK2},
                flierprops={"markeredgecolor": INK2})
     rng = np.random.default_rng(0)
-    for i, vals in enumerate(data_by_region, start=1):        # Show each country as a point.
+    for i, vals in enumerate(data_by_region, start=1):
         ax.scatter(i + rng.uniform(-0.12, 0.12, len(vals)), vals, s=18, color=INK2, alpha=0.6, zorder=3)
     ax.yaxis.set_major_formatter(EUR)
     ax.set_xlabel("Region")
@@ -394,7 +367,6 @@ def g12_boxplot(t):
 
 
 def g13_line(t):
-    """Share of countries where each salary covers the monthly cost, with the median salary marked."""
     salaries = np.arange(400, 4001, 100)
     covered = np.array([(t["Total cost"] <= s).mean() * 100 for s in salaries])
     fig, ax = plt.subplots(figsize=(10, 5))
@@ -417,7 +389,6 @@ def g13_line(t):
 
 
 def g14_dashboard(t):
-    """Three panels for three questions (compare, relate, distribute), each with a different chart type."""
     fig, axes = plt.subplots(1, 3, figsize=(16, 4.6))
     mw = t.dropna(subset=["Minimum wage"])
     top = mw.sort_values("Remaining (min wage)").tail(10)
